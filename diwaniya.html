@@ -182,6 +182,8 @@ fieldset{border:0;padding:0;margin:0}legend{font-size:14px;padding:0 0 4px}
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 /* بناء العناصر بنص آمن: لا يُستخدم innerHTML مع أي بيانات */
+/* كل إضافة إلى الصفحة تمر من هنا: تفك المصفوفات المتداخلة وتتجاهل القيم الفارغة */
+const put = (e, ...kids) => { e.append(...kids.flat(9).filter(x => x != null && x !== false && x !== '')); return e; };
 const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -191,8 +193,7 @@ const h = (tag, props = {}, ...kids) => {
     else if (k in e && k !== 'list' && typeof v !== 'string') e[k] = v;
     else e.setAttribute(k, v === true ? '' : v);
   }
-  e.append(...kids.flat(9).filter(x => x != null && x !== false && x !== ''));
-  return e;
+  return put(e, ...kids);
 };
 
 /* ---------- البيانات ---------- */
@@ -408,7 +409,7 @@ const articleForm = (a, bookId) => {
 const main = $('#view');
 const views = {
   home() {
-    main.append(h('h1', {}, 'اثنا عشر كتابًا في ديوانية واحدة'), h('p', { class: 'sub' }, DB.author.name + ' · ' + DB.author.bio),
+    put(main, h('h1', {}, 'اثنا عشر كتابًا في ديوانية واحدة'), h('p', { class: 'sub' }, DB.author.name + ' · ' + DB.author.bio),
       h('section', { class: 'block shelf' }, DB.books.map(b => h('a', { class: 'book', href: '#/book/' + b.id }, cover(b), h('b', {}, b.title), h('span', {}, `الكتاب ${b.id}`, b.status === 'unpublished' && ' · لم يُنشر بعد', bookVideos(b).length ? ' · ' + nVid(bookVideos(b).length) : '')))),
       h('footer', { class: 'foot' }, DB.author.links.map(l => ext(l.url, '', l.label))));
   },
@@ -416,38 +417,38 @@ const views = {
     const b = books.get(+id); if (!b) return views.none();
     const e = b.edition, box = h('div', { class: 'player', hidden: true }), pick = v => playInto(box, v, true);
     hamish = makeHamish(b.id);
-    main.append(h('div', { class: 'hero' }, cover(b), h('div', {}, h('p', { class: 'sub' }, `الكتاب ${b.id}`), h('h1', {}, b.title), b.subtitle && h('p', { class: 'sub' }, b.subtitle),
+    put(main, h('div', { class: 'hero' }, cover(b), h('div', {}, h('p', { class: 'sub' }, `الكتاب ${b.id}`), h('h1', {}, b.title), b.subtitle && h('p', { class: 'sub' }, b.subtitle),
       h('p', { class: 'facts' }, e ? [e.year, e.number > 1 ? `الطبعة ${e.number}` : null, nPage(e.pages), e.publisher, e.category].filter(Boolean).join(' · ') : b.status === 'unpublished' ? 'لم يُنشر بعد' : '')),
       h('div', { class: 'acts' }, ext(b.links.pdf, 'btn main', `قراءة PDF${e ? ` (${e.sizeMB} م.ب)` : ''}`), ext(b.links.waqfeya, 'btn', 'صفحة الوقفية'), ext(b.links.drive, 'btn', 'مجلد Drive'))), box);
-    if (matchMedia('(max-width:899px)').matches) main.append(hamish.el); else $('#side').append(hamish.el);
-    main.append(tocBlock(b, vid === 'toc' ? +tocI : null));
-    b.playlistIds.forEach(p => { const l = lists.get(p); main.append(videoBlock(l.title, l.videoIds, l.url, pick)); });
-    if (b.videoIds.length) main.append(videoBlock('فيديوهات عن الكتاب', b.videoIds, null, pick));
+    if (matchMedia('(max-width:899px)').matches) put(main, hamish.el); else $('#side').append(hamish.el);
+    put(main, tocBlock(b, vid === 'toc' ? +tocI : null));
+    b.playlistIds.forEach(p => { const l = lists.get(p); put(main, videoBlock(l.title, l.videoIds, l.url, pick)); });
+    if (b.videoIds.length) put(main, videoBlock('فيديوهات عن الكتاب', b.videoIds, null, pick));
     const arts = h('section', { class: 'block' });
     const drawArts = () => { const as = articles().filter(a => a.bookIds.includes(b.id)); arts.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'المقالات'), h('a', { href: '#/article/new/' + b.id }, 'إضافة مقالة')), ...(as.length ? as.map(a => articleItem(a, null, drawArts)) : [h('p', { class: 'empty' }, 'لا توجد مقالات مرتبطة بهذا الكتاب بعد.')])); };
-    drawArts(); main.append(arts);
+    drawArts(); put(main, arts);
     if (vid && videos[vid]) playInto(box, vid, true);
     if (vid === 'toc') $('.toc .hit', main)?.scrollIntoView({ block: 'center' });
   },
   videos(vid) {
     const box = h('div', { class: 'player', hidden: true }), pick = v => playInto(box, v, true);
-    main.append(h('h1', {}, 'الفيديوهات'), box, DB.playlists.map(p => videoBlock(p.title, p.videoIds, p.url, pick)));
+    put(main, h('h1', {}, 'الفيديوهات'), box, DB.playlists.map(p => videoBlock(p.title, p.videoIds, p.url, pick)));
     if (vid && videos[vid]) playInto(box, vid, true);
   },
   articles() {
     const as = articles(), redraw = () => route();
-    main.append(h('h1', {}, 'المقالات'), h('div', { class: 'acts' }, h('a', { class: 'btn main', href: '#/article/new' }, 'إضافة مقالة'), mine.length > 0 && h('button', { type: 'button', class: 'btn', onclick: exportDB }, 'تنزيل database.json محدّثًا')),
+    put(main, h('h1', {}, 'المقالات'), h('div', { class: 'acts' }, h('a', { class: 'btn main', href: '#/article/new' }, 'إضافة مقالة'), mine.length > 0 && h('button', { type: 'button', class: 'btn', onclick: exportDB }, 'تنزيل database.json محدّثًا')),
       h('section', { class: 'block' }, as.length ? as.map(a => articleItem(a, null, redraw)) : h('p', { class: 'empty' }, 'لا توجد مقالات بعد. أضف مقالة من تليجرام أو Keep واختر الكتب التابعة لها، فتظهر في صفحة كل كتاب وفي البحث.')));
   },
   article(id, bookId) {
     const a = id === 'new' ? null : mine.find(x => x.id === id); if (id !== 'new' && !a) return views.none();
-    main.append(h('h1', {}, a ? 'تعديل المقالة' : 'إضافة مقالة'), articleForm(a, +bookId || null));
+    put(main, h('h1', {}, a ? 'تعديل المقالة' : 'إضافة مقالة'), articleForm(a, +bookId || null));
   },
   notes() {
     const redraw = () => route(), file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importFile });
     const edit = n => () => { const t = h('textarea', {}); t.value = n.text; const box = h('form', { class: 'panel', onsubmit: e => { e.preventDefault(); if (!t.value.trim()) return; n.text = t.value.trim(); n.updatedAt = Date.now(); save('notes', notes); redraw(); toast('حُفظ التعديل'); } }, h('label', {}, 'الملاحظة', t), h('div', { class: 'tools' }, h('button', { class: 'btn main' }, 'حفظ التعديل'), h('button', { type: 'button', class: 'btn', onclick: redraw }, 'إلغاء'))); els.get(n.id).replaceWith(box); t.focus(); };
     const els = new Map(notes.map(n => [n.id, noteItem(n, redraw, edit(n))]));
-    main.append(h('h1', {}, 'الملاحظات'), h('p', { class: 'sub' }, 'محفوظة على هذا الجهاز فقط. نزّل نسخة احتياطية قبل مسح بيانات المتصفح أو تغيير الهاتف.'),
+    put(main, h('h1', {}, 'الملاحظات'), h('p', { class: 'sub' }, 'محفوظة على هذا الجهاز فقط. نزّل نسخة احتياطية قبل مسح بيانات المتصفح أو تغيير الهاتف.'),
       h('div', { class: 'acts' }, (notes.length || mine.length) > 0 && h('button', { type: 'button', class: 'btn main', onclick: backup }, 'تنزيل نسخة احتياطية'), notes.length > 0 && h('button', { type: 'button', class: 'btn', onclick: exportText }, 'تنزيل كنص'), h('button', { type: 'button', class: 'btn', onclick: () => file.click() }, 'استعادة نسخة'), file),
       h('section', { class: 'block' }, notes.length ? [...els.values()] : h('p', { class: 'empty' }, 'لم تدوّن شيئًا بعد. افتح أي كتاب واكتب في الهامش.')));
   },
@@ -462,14 +463,14 @@ const views = {
     const vbox = h('div', {}), showV = all => vbox.replaceChildren(...(all ? vs : vs.slice(0, 20)).map(i => videoRow(i, go, ws)), ...(!all && vs.length > 20 ? [h('button', { type: 'button', class: 'btn more', onclick: () => showV(true) }, `عرض كل النتائج (${vs.length})`)] : [])); showV(false);
     const tbox = h('ul', { class: 'toc found' }), showT = all => tbox.replaceChildren(...(all ? ts : ts.slice(0, 15)).map(({ b, t, i }) => h('li', {}, h('span', {}, h('a', { href: `#/book/${b.id}/toc/${i}` }, hl(t.title, ws)), h('span', { class: 'meta' }, b.title)), tocPage(b, t))),
       ...(!all && ts.length > 15 ? [h('li', {}, h('button', { type: 'button', class: 'btn more', onclick: () => showT(true) }, `عرض كل العناوين (${ts.length})`))] : [])); showT(false);
-    main.append(h('p', { class: 'sub', role: 'status' }, total ? count(total, 'نتيجة واحدة', 'نتيجتان', 'نتائج', 'نتيجة') : `لا نتائج عن «${q.trim()}». جرّب كلمة أقصر أو كلمة واحدة.`),
+    put(main, h('p', { class: 'sub', role: 'status' }, total ? count(total, 'نتيجة واحدة', 'نتيجتان', 'نتائج', 'نتيجة') : `لا نتائج عن «${q.trim()}». جرّب كلمة أقصر أو كلمة واحدة.`),
       sec('الكتب', bs.length, bs.map(b => h('article', { class: 'item' }, h('h3', {}, h('a', { href: '#/book/' + b.id }, hl(b.title, ws))), h('p', { class: 'meta' }, `الكتاب ${b.id}`, b.subtitle && [' · ', hl(b.subtitle, ws)])))),
       sec('فهارس الكتب', ts.length, tbox),
       sec('المقالات', as.length, as.map(a => articleItem(a, ws))),
       sec('ملاحظاتي', ns.length, ns.map(n => noteItem(n, () => route(), null, ws))),
       sec('الفيديوهات', vs.length, vbox));
   },
-  none() { main.append(h('h1', {}, 'هذه الصفحة غير موجودة'), h('p', { class: 'acts' }, h('a', { class: 'btn', href: '#/' }, 'العودة إلى الكتب'))); }
+  none() { put(main, h('h1', {}, 'هذه الصفحة غير موجودة'), h('p', { class: 'acts' }, h('a', { class: 'btn', href: '#/' }, 'العودة إلى الكتب'))); }
 };
 
 /* ---------- النسخ والاستعادة ---------- */
